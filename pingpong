@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PONG</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+  }
+
+  #scoreboard {
+    display: flex;
+    gap: 80px;
+    color: #fff;
+    font-size: 48px;
+    letter-spacing: 8px;
+    margin-bottom: 20px;
+    opacity: 0.9;
+  }
+
+  canvas {
+    border: 2px solid #fff;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  #message {
+    color: #fff;
+    font-size: 14px;
+    letter-spacing: 4px;
+    margin-top: 20px;
+    opacity: 0.5;
+    text-transform: uppercase;
+  }
+
+  #winner {
+    position: absolute;
+    color: #fff;
+    font-size: 36px;
+    letter-spacing: 10px;
+    text-transform: uppercase;
+    display: none;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  #winner span {
+    display: block;
+    font-size: 14px;
+    opacity: 0.5;
+    letter-spacing: 4px;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div id="scoreboard">
+  <div id="score-left">0</div>
+  <div id="score-right">0</div>
+</div>
+
+<canvas id="canvas" width="700" height="450"></canvas>
+<div id="message">W/S — LEFT PLAYER &nbsp;|&nbsp; ↑/↓ — RIGHT PLAYER</div>
+<div id="winner"></div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+const PADDLE_W = 12, PADDLE_H = 80, BALL_SIZE = 10;
+const PADDLE_SPEED = 5, WIN_SCORE = 7;
+
+let leftScore = 0, rightScore = 0;
+let gameOver = false;
+
+const left = { x: 20, y: H/2 - PADDLE_H/2, dy: 0 };
+const right = { x: W - 20 - PADDLE_W, y: H/2 - PADDLE_H/2, dy: 0 };
+
+function resetBall() {
+  return {
+    x: W/2, y: H/2,
+    dx: (Math.random() > 0.5 ? 1 : -1) * 4.5,
+    dy: (Math.random() * 2 - 1) * 4
+  };
+}
+
+let ball = resetBall();
+
+const keys = {};
+document.addEventListener('keydown', e => keys[e.key] = true);
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+function update() {
+  if (gameOver) return;
+
+  // Paddle movement
+  if (keys['w'] || keys['W']) left.y -= PADDLE_SPEED;
+  if (keys['s'] || keys['S']) left.y += PADDLE_SPEED;
+  if (keys['ArrowUp']) right.y -= PADDLE_SPEED;
+  if (keys['ArrowDown']) right.y += PADDLE_SPEED;
+
+  left.y = Math.max(0, Math.min(H - PADDLE_H, left.y));
+  right.y = Math.max(0, Math.min(H - PADDLE_H, right.y));
+
+  // Ball movement
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  // Top/bottom bounce
+  if (ball.y <= 0) { ball.y = 0; ball.dy *= -1; }
+  if (ball.y + BALL_SIZE >= H) { ball.y = H - BALL_SIZE; ball.dy *= -1; }
+
+  // Left paddle collision
+  if (ball.x <= left.x + PADDLE_W && ball.x >= left.x &&
+      ball.y + BALL_SIZE >= left.y && ball.y <= left.y + PADDLE_H) {
+    ball.x = left.x + PADDLE_W;
+    let rel = (ball.y + BALL_SIZE/2 - (left.y + PADDLE_H/2)) / (PADDLE_H/2);
+    ball.dx = Math.abs(ball.dx) * 1.05;
+    ball.dy = rel * 5;
+  }
+
+  // Right paddle collision
+  if (ball.x + BALL_SIZE >= right.x && ball.x + BALL_SIZE <= right.x + PADDLE_W &&
+      ball.y + BALL_SIZE >= right.y && ball.y <= right.y + PADDLE_H) {
+    ball.x = right.x - BALL_SIZE;
+    let rel = (ball.y + BALL_SIZE/2 - (right.y + PADDLE_H/2)) / (PADDLE_H/2);
+    ball.dx = -Math.abs(ball.dx) * 1.05;
+    ball.dy = rel * 5;
+  }
+
+  // Speed cap
+  ball.dx = Math.min(Math.max(ball.dx, -10), 10);
+
+  // Scoring
+  if (ball.x < 0) {
+    rightScore++;
+    document.getElementById('score-right').textContent = rightScore;
+    checkWin();
+    ball = resetBall();
+  }
+  if (ball.x > W) {
+    leftScore++;
+    document.getElementById('score-left').textContent = leftScore;
+    checkWin();
+    ball = resetBall();
+  }
+}
+
+function checkWin() {
+  if (leftScore >= WIN_SCORE || rightScore >= WIN_SCORE) {
+    gameOver = true;
+    const w = document.getElementById('winner');
+    w.innerHTML = (leftScore >= WIN_SCORE ? 'LEFT WINS' : 'RIGHT WINS') + '<span>press R to restart</span>';
+    w.style.display = 'block';
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') {
+    leftScore = 0; rightScore = 0;
+    document.getElementById('score-left').textContent = '0';
+    document.getElementById('score-right').textContent = '0';
+    document.getElementById('winner').style.display = 'none';
+    left.y = H/2 - PADDLE_H/2;
+    right.y = H/2 - PADDLE_H/2;
+    ball = resetBall();
+    gameOver = false;
+  }
+});
+
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  // Center dashes
+  ctx.setLineDash([10, 12]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W/2, 0);
+  ctx.lineTo(W/2, H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Paddles
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(left.x, left.y, PADDLE_W, PADDLE_H);
+  ctx.fillRect(right.x, right.y, PADDLE_W, PADDLE_H);
+
+  // Ball
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
